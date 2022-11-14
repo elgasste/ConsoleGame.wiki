@@ -1,4 +1,4 @@
-# Architecture
+# What Is This Code?
 
 The overall goal of this architecture is to try to separate concerns between game data, input, and rendering. The idea is to be abstract enough that the whole project could be ported to some other platform, or large portions of the structure could change (for example, rendering to something other than the console, or reading input from something other than the keyboard) without much refactoring.
 
