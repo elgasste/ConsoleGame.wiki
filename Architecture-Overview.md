@@ -1,0 +1,135 @@
+# Architecture
+
+The overall goal of this architecture is to try to separate concerns between game data, input, and rendering. The idea is to be abstract enough that the whole project could be ported to some other platform, or large portions of the structure could change (for example, rendering to something other than the console, or reading input from something other than the keyboard) without much refactoring.
+
+In order to be as abstract as possible, there's heavy use of interface (purely virtual) classes, as well as trying to place all platform-specific code into wrapper classes. In addition to this, I've gone to great lengths to make most things unit-testable by having most classes keep interfaces as member variables instead of creating concrete objects on the fly. There's also heavy use of `shared_ptr` for simplicity and to avoid memory leaks.
+
+With that in mind, next I'll explain the seven primary sections of the code:
+
+1) Setup and Config Objects
+2) Game Objects, Providers, Commands, and State
+3) The Game Loop
+4) Input Handling
+5) Rendering
+6) Events
+7) Unit Testing
+
+## Setup and Config Objects
+
+### Setup
+
+Currently `ConsoleGame.cpp` is the entry point for the application, and is also the place where all concrete classes are created. Think of it as a builder that constructs everything, then says "go". I think eventually it would be better to have some other dedicated object that handles all the data generation, especially if it ends up being stored in files, but for now it's all handled in `ConsoleGame.cpp`. This is also why this file is one of the few that hasn't been unit-tested.
+
+### Config Objects
+
+Any game settings should be stored in these files, rather than being hard-coded in individual classes. For example, it might be tempting to have a `#define SCREEN_WIDTH 120` in some renderer header file, but it's much more consistent to have all that type of data come from config objects. Some important things about config objects:
+
+- They are data classes, meaning they contain no logic, and have no corresponding cpp files.
+- They are all linked like a tree, with `GameConfig` being the root.
+- They should not contain any state-based information, only configuration settings
+
+Currently all config objects are created in `ConsoleGame.cpp`, but as stated above, it would be nice if they were eventually loaded from config files. The config objects available right now are:
+
+- `GameInputConfig`: stores key bindings, key code names, and button names.
+- `GameRenderConfig`: stores console dimensions, default console colors, and other renderer settings.
+- `GameConfig`: stores game data settings (such as frames per second, default player settings, etc), and has pointers to input and render config objects.
+
+## Game Objects, Providers, Commands, and State
+
+### Game Objects
+
+These are the "data model" classes, which store information about anything pertaining to the current state of the game, such as the player's position inside the game world, how fast they're moving on the X-plane, where enemies are located, and so on. Some important things about game objects:
+
+- They should know all the rules about how their own data works, such as how fast a player can move, how much health an enemy has, etc.
+- They are COMPLETELY in charge of updating their own data. No other external object (like a renderer) should be able to directly change a game object's data (see the Commands section below for more details).
+- They should know nothing at all about rendering. They don't care how they're rendered, they only exist to keep track of the data model.
+- Anything that wants to know information about them should use a provider (see the Providers section below)
+
+Currently the `Game` class is the only game object, it keeps track of the player's X and Y position as well as the direction they're facing.
+
+### Providers
+
+As stated in the previous section, if anything outside of a game object wants to know information about game data, it should do so through a provider interface. This is for two primary reasons:
+
+1) Privacy: providers should have a "look but don't touch" policy; you can see the data, but you're not allowed to change it.
+2) Readability: each provider should have a very clear purpose. While `Game` might have a LOT of information not relevant to enemies, an `IEnemyInfoProvider` very clearly has information ONLY relevant to enemies.
+
+Currently there are two game object provider interfaces: `IGameStateProvider` and `IPlayerInfoProvider`.
+
+### Commands
+
+The previous two sections probably begged the question: how do you update game objects if you're not allowed to change their data externally? The answer is via `GameCommand` and `IGameCommandExecutor`. The former is an enum with values such as `Start`, `Quit`, or even `MovePlayer`, and the latter contains a function called `ExecuteCommand` which can optionally receive arguments with extra instructions.
+
+Certain game objects should implement `IGameCommandExecutor` and decide which commands to handle, and how to update the game data. For example, currently there is a command `GameCommand::MovePlayer`, which is used as such:
+
+1) An input handler (see the Input Handlers section below for more details) detects that the "Left" button has been pressed.
+2) The input handler has an instance of `IGameCommandExecutor`, on which it calls `ExecuteCommand( GameCommand::MovePlayer, shared_ptr<GameCommandArgs>( new MovePlayerCommandArgs( Direction::Left ) ) );`.
+3) `Game` receives the command, and tries to update `_playerPositionX`.
+
+Other game objects could also respond to this same command if they wished, for example some kind of `EnemyAI` class might pick up the `MovePlayer` command, and start chasing the player in whatever direction they moved.
+
+The main point is that the data model for the game should only be updated by game objects via commands, and nothing external.
+
+### State
+
+The `GameState` object is worth mentioning on top of all other game data because it's very important when it comes to input handling and rendering. The game state is intended to define which "part" of the game you're currently in, so a typical game state path might look something like this:
+
+`Startup` -> `TitleScreen` -> `PlayerSelect` -> `PlayingStage` -> `StageOver` -> `PlayingStage` -> `GameOver`
+
+Just like other game objects, the game state should only be changed by game commands. For example, currenly there is a `Start` command that the `Game` class responds to by changing the game state from `Startup` to `Playing`.
+
+See the Input Handling and Rendering sections below for more information about game state.
+
+## The Game Loop
+
+Since this is a console game, you might think it waits for you to type commands and press enter, but not so much! Unlike other console apps, this game works much the same as any other, with a game loop and a target FPS.
+
+The game's target FPS currently resides in the `GameConfig` object, and is set to 60 fps. The game loop itself resides in the `GameRunner` class, and is responsible for starting the game clock, handling all the top-level responsibilities for every frame, and exiting the loop as well as stopping the game clock when it's time to exit. That means the goal of this class is to do this 60 times every second:
+
+1) Render the game
+2) Handle any input
+3) "Tick" the clock (wait until it's time for the next frame)
+
+If everything is working properly, steps 1 and 2 will finish very quickly, meaning step 3 will sleep until the frame is over. However, sometimes steps 1 and 2 take extra long, meaning we've inadvertently dipped below 60 fps and step 3 doesn't have to sleep at all. This is called a "lag frame", and should be avoided whenever possible. The total lag frame count can be retrieved from the `GameClock` object (see the Diagnostics section of Input Handling below for more details), so it's a good idea to keep an eye on this number to see if the game should be optimized or the target FPS should be lowered.
+
+## Input Handling
+
+### Game Buttons
+
+In the interest of abstraction, I've set up an enum called `GameButton`, which defines generic buttons you might find on a game controller, like "A", "B", "L1", "R1", the direction buttons, and so forth. The point of this is to allow binding any input source to these button values, so input could potentially come from anywhere and be mapped to these abstract buttons. This means any input handling should use `GameButton` instead of specific sources, like keyboards or controllers.
+
+### Input Reading
+
+This portion of the game code is surprisingly tricky. Since we're working with a frame-based sequential system (see The Game Loop section above for more details), it's not quite as simple as asking "is the A button down?" on any given frame. What if the A button was down on the last frame too, and you don't care about it anymore? What if multiple keys are mapped to the same `GameButton`, and they're all down at the same time?
+
+The `IGameInputReader` interface should encapsulate all of that functionality, and its primary methods should work as such:
+
+- `ReadInput`: checks the current state of all the button mappings and sets flags for each one.
+- `IsButtonDown`: if a button is currently down, this should be true.
+- `WasButtonPressed`: if a button was pressed on THIS frame, this should be true. That means if this same button is still down on the NEXT frame, this will be false on the next frame.
+
+It's important to note that a button being "pressed" does not mean that it's currently down. `WasButtonPressed` should only be true on the exact frame that it was first pressed, and it's very useful to differentiate between the two. For example, let's say the ESC key both opens a menu and closes that same menu. Using only `IsButtonDown` would open the menu and close it on the very next frame if the ESC key is still down, whereas `WasButtonPressed` will open the menu and keep it open until you let go of the ESC key and press it again.
+
+### Input Handlers
+
+(mention how the top input handler calls ReadInput())
+(talk about state handlers)
+
+## Rendering
+
+(talk about the top-level renderer and state renderers)
+
+## Events
+
+(talk about the event aggregator and events vs. commands)
+
+## Unit Testing
+
+(talk about gtest, mock objects, fixtures, etc)
+
+## Expansion Ideas
+
+- set up a string table for localization
+- create a save and load system
+- store config data in files and load them on startup
+- add an options menu that allows key bindings to be changed on the fly
