@@ -30,9 +30,11 @@ Any game settings should be stored in these files, rather than being hard-coded 
 
 Currently all config objects are created in `ConsoleGame.cpp`, but as stated above, it would be nice if they were eventually loaded from config files. The config objects available right now are:
 
-- `GameInputConfig`: stores key bindings, key code names, and button names.
-- `GameRenderConfig`: stores console dimensions, default console colors, and other renderer settings.
+- `KeyboardInputConfig`: stores key bindings, key code names, and button names.
+- `ConsoleRenderConfig`: stores console dimensions, default console colors, and other renderer settings.
 - `GameConfig`: stores game data settings (such as frames per second, default player settings, etc), and has pointers to input and render config objects.
+
+Note that `GameConfig`'s pointers to the input and render config objects are pointers to interface classes, this is because in the future you may want to set up some other types of input and/or render objects, like `PlayStationControllerInput` or `OpenGLRenderConfig`, which would surely have totally different settings.
 
 ## Game Objects, Providers, Commands, and State
 
@@ -45,7 +47,7 @@ These are the "data model" classes, which store information about anything perta
 - They should know nothing at all about rendering. They don't care how they're rendered, they only exist to keep track of the data model.
 - Anything that wants to know information about them should use a provider (see the Providers section below)
 
-Currently the `Game` class is the only game object, it keeps track of the player's X and Y position as well as the direction they're facing.
+As a starting point, the `Game` class is the only game object, it keeps track of the player's X and Y position as well as the direction they're facing.
 
 ### Providers
 
@@ -54,7 +56,7 @@ As stated in the previous section, if anything outside of a game object wants to
 1) Privacy: providers should have a "look but don't touch" policy; you can see the data, but you're not allowed to change it.
 2) Readability: each provider should have a very clear purpose. While `Game` might have a LOT of information not relevant to enemies, an `IEnemyInfoProvider` very clearly has information ONLY relevant to enemies.
 
-Currently there are two game object provider interfaces: `IGameStateProvider` and `IPlayerInfoProvider`.
+As a starting point, there are two game object provider interfaces: `IGameStateProvider` and `IPlayerInfoProvider`.
 
 ### Commands
 
@@ -72,7 +74,7 @@ The main point is that the data model for the game should only be updated by gam
 
 ### State
 
-The `GameState` object is worth mentioning on top of all other game data because it's very important when it comes to input handling and rendering. The game state is intended to define which "part" of the game you're currently in, so a typical game state path might look something like this:
+The `GameState` object is worth mentioning on top of all other game data because it's very important when it comes to input handling and rendering. The game state is intended to define which "mode" of the game you're currently in, so as you're playing the game you might see the state go through changes like this:
 
 `Startup` -> `TitleScreen` -> `PlayerSelect` -> `PlayingStage` -> `StageOver` -> `PlayingStage` -> `GameOver`
 
@@ -84,13 +86,16 @@ See the Input Handling and Rendering sections below for more information about g
 
 Since this is a console game, you might think it waits for you to type commands and press enter, but not so much! Unlike other console apps, this game works much the same as any other, with a game loop and a target FPS.
 
-The game's target FPS currently resides in the `GameConfig` object, and is set to 60 fps. The game loop itself resides in the `GameRunner` class, and is responsible for starting the game clock, handling all the top-level responsibilities for every frame, and exiting the loop as well as stopping the game clock when it's time to exit. That means the goal of this class is to do this 60 times every second:
+The game's target FPS currently resides in the `GameConfig` object, and is set to 60 fps as a starting point. The game loop itself resides in the `GameRunner` class, and is responsible for starting the game clock, handling all the top-level responsibilities for every frame, and exiting the loop as well as stopping the game clock when it's time to exit. That means the goal of this class is to do this 60 times every second:
 
-1) Render the game
-2) Handle any input
-3) "Tick" the clock (wait until it's time for the next frame)
+1) Tell the clock to start the timer
+2) Handle input from the user (this updates the game data)
+2) Render the game
+3) Tell the clock to wait until the frame is over
 
-If everything is working properly, steps 1 and 2 will finish very quickly, meaning step 3 will sleep until the frame is over. However, sometimes steps 1 and 2 take extra long, meaning we've inadvertently dipped below 60 fps and step 3 doesn't have to sleep at all. This is called a "lag frame", and should be avoided whenever possible. The total lag frame count can be retrieved from the `GameClock` object (see the Diagnostics section of Input Handling below for more details), so it's a good idea to keep an eye on this number to see if the game should be optimized or the target FPS should be lowered.
+If everything is working properly, steps 2 and 3 will finish very quickly, meaning step 4 will sleep until the frame is over. However, sometimes steps 2 and 3 take extra long, meaning we've inadvertently dipped below the target frame rate and step 4 doesn't have to sleep at all. This is called a "lag frame", and should be avoided whenever possible. The total lag frame count can be retrieved from the `GameClock` object (see the Diagnostics section of Input Handling below for more details), so it's a good idea to keep an eye on this number to see if the game should be optimized or the target FPS should be lowered.
+
+A lot of games have all sorts of logic that is dependent on a very specific frame rate, but I've always believed it's a better practice to allow your target frame rate to be fluid, so you could change it at-will without having to change any code. Just something to bear in mind, as I've tried to set up this project to pave the way for that kind of fluidity.
 
 ## Input Handling
 
@@ -110,14 +115,50 @@ The `IGameInputReader` interface should encapsulate all of that functionality, a
 
 It's important to note that a button being "pressed" does not mean that it's currently down. `WasButtonPressed` should only be true on the exact frame that it was first pressed, and it's very useful to differentiate between the two. For example, let's say the ESC key both opens a menu and closes that same menu. Using only `IsButtonDown` would open the menu and close it on the very next frame if the ESC key is still down, whereas `WasButtonPressed` will open the menu and keep it open until you let go of the ESC key and press it again.
 
-### Input Handlers
+### Top-Level Input Handler
 
-(mention how the top input handler calls ReadInput())
-(talk about state handlers)
+As stated above in the The Game Loop section, there is a general call to the `GameInputHandler::HandleInput()` function just before rendering the game. `GameInputHandler` is the top-level handler for all input, and it has three tasks:
+
+1) Read user input from `IInputHandler`
+2) Raise a `ToggleDiagnostics` event if the Diagnostics button was pressed
+3) Handle user input for the current game state
+
+It's important to read input from `IInputHandler` only once per frame, so step 1 takes care of that. The Diagnostics button is a special case that should also only be handled in this class, since you should always be able to toggle diagnostics regardless of the game state, so step 2 handles it. Beyond those two tasks, the top-level input handler should allow game state input handlers to actually update game data.
+
+### Game State Input Handlers
+
+As stated in the Top-Level Input Handler section, now that user input has been read into `IInputHandler`, these sub-handlers should read the current state of user input and update the game data accordingly. `GameInputHandler` contains a map of these to specific game states, and it expects that one exists for whatever the current game state is.
+
+As a starting point, I've added two game state handler classes:
+
+- StartupStateInputHandler: pressing any button executes a `Start` command
+- PlayingStateInputHandler: pressing the "A" button executes a `Quit` command, and arrow buttons execute `MovePlayer` commands
+
+As more game states are added, their respective input handlers should be added with the `GameInputHandler::AddInputHandlerForGameState()` function.
 
 ## Rendering
 
-(talk about the top-level renderer and state renderers)
+### Top-Level Renderer
+
+Just like the Top-Level Input Handler, there is a general call to the `GameRenderer::Render()` function after reading user input. `GameRenderer` is the top-level renderer, and it has four tasks:
+
+1) Clearing the screen buffer
+2) Rendering the current game state
+3) Rendering diagnostics if they're toggled on
+4) Flipping the screen buffer
+
+It's important that steps 2 and 3 stay in this order, since diagnostics should always appear on top of everything. "Flipping the screen buffer" simply means telling the screen drawer to render all of its data to the screen (aka "blit").
+
+### Game State Renderers
+
+Just like Game State Input Handlers, these sub-renderers should draw the game based on its state. `GameRenderer` contains a map of these to specific game states, and it expects that one exists for whatever the current game state is.
+
+As a starting point, I've added two game state renderer classes:
+
+- StartupStateConsoleRenderer: shows a big list of buttons and their respective keys, as well as how to start the game.
+- PlayingStateConsoleRenderer: shows an "arena" with the player starting in the middle, as well as how to move the player.
+
+As more game states are added, their respective renderers should be added with the `GameRenderer::AddRendererForGameState()` function.
 
 ## Events
 
@@ -133,3 +174,4 @@ It's important to note that a button being "pressed" does not mean that it's cur
 - create a save and load system
 - store config data in files and load them on startup
 - add an options menu that allows key bindings to be changed on the fly
+- dependency injection
