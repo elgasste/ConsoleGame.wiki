@@ -162,13 +162,17 @@ As more game states are added, their respective renderers should be added with t
 
 ## Events
 
-(talk about the event aggregator and events vs. commands)
+### Event Aggregator
+
+(I'll get to this real soon! I'm gonna tell you all about events and how they relate to commands, it'll blow your mind.)
 
 ## Unit Testing
 
-(talk about gtest, mock objects, fixtures, etc)
+(I'll get to this real soon too, but honestly who cares about unit tests? ;-P )
 
 ## Expansion Ideas
+
+(I'll give more details about these at some point, but for now I'm just keeping track of general ideas here)
 
 - set up a string table for localization
 - create a save and load system
