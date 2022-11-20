@@ -6,13 +6,13 @@ In order to be as abstract as possible, there's heavy use of interface (purely v
 
 With that in mind, next I'll explain the seven primary sections of the code:
 
-1) Setup and Config Objects
-2) Game Objects, Providers, Commands, and State
-3) The Game Loop
-4) Input Handling
-5) Rendering
-6) Events
-7) Unit Testing
+1) [Setup and Config Objects](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#setup-and-config-objects)
+2) [Game Objects, Providers, Commands, and State](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#game-objects-providers-commands-and-state)
+3) [The Game Loop](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#the-game-loop)
+4) [Input Handling](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#input-handling)
+5) [Rendering](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#rendering)
+6) [Events](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#events)
+7) [Unit Testing](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#unit-testing)
 
 ## Setup and Config Objects
 
@@ -47,13 +47,13 @@ These are the "data model" classes, which store information about anything perta
 - They should know all the rules about how their own data works, such as how fast a player can move, how much health an enemy has, etc.
 - They are COMPLETELY in charge of updating their own data. No other external object (like a renderer) should be able to directly change a game object's data (see the Commands section below for more details).
 - They should know nothing at all about rendering. They don't care how they're rendered, they only exist to keep track of the data model.
-- Anything that wants to know information about them should use a provider (see the Providers section below)
+- Anything that wants to know information about them should use a provider (see the [Providers](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#providers) section below)
 
 As a starting point, the `Game` and `Player` classes are the game data objects. `Game` keeps track of the player's X and Y position in the arena, and `Player` keeps track of the player's velocity information and direction. Note that `Game` can call methods on `Player` without using a provider, this is because I intended to allow data objects to do this to each other, but no external classes should be allowed to do this.
 
 ### Providers
 
-As stated in the previous section, if anything outside of a game object wants to know information about game data, it should use a provider interface. This is for two primary reasons:
+As stated in the [previous section](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#game-objects), if anything outside of a game object wants to know information about game data, it should use a provider interface. This is for two primary reasons:
 
 1) Privacy: providers should have a "look but don't touch" policy; you can see the data, but you're not allowed to change it.
 2) Readability: each provider should have a very clear purpose. While `Game` might have a LOT of information not relevant to enemies, an `IEnemyInfoProvider` very clearly has information ONLY relevant to enemies.
@@ -66,7 +66,7 @@ The previous two sections probably begged the question: how do you update game o
 
 Certain game objects should implement `IGameCommandExecutor` and decide which commands to handle, and how to update the game data. For example, currently there is a command `GameCommand::PushPlayer`, which is used as such:
 
-1) An input handler (see the Input Handlers section below for more details) detects that the "Left" button has been pressed.
+1) An input handler (see the [Input Handling](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#input-handling) section below for more details) detects that the "Left" button has been pressed.
 2) The input handler has an instance of `IGameCommandExecutor`, on which it calls `ExecuteCommand( GameCommand::PushPlayer, shared_ptr<GameCommandArgs>( new PushPlayerCommandArgs( Direction::Left ) ) );`.
 3) `Game` receives the command, and calls `_player->Push()` with the direction in the command args.
 
@@ -82,7 +82,7 @@ The `GameState` object is worth mentioning on top of all other game data because
 
 Just like other game objects, the game state should only be changed by game commands. For example, currently there is a `Start` command that the `Game` class responds to by changing the game state from `Startup` to `Playing`.
 
-See the Input Handling and Rendering sections below for more information about game state.
+See the [Input Handling](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#input-handling) and [Rendering](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#rendering) sections below for more information about game state.
 
 ## The Game Loop
 
@@ -108,7 +108,7 @@ In the interest of abstraction, I've set up an enum called `GameButton`, which d
 
 ### Input Reading
 
-This portion of the game code is surprisingly tricky. Since we're working with a frame-based sequential system (see The Game Loop section above for more details), it's not quite as simple as asking "is the A button down?" on any given frame. What if the A button was down on the last frame too, and you don't care about it anymore? What if multiple keys are mapped to the same `GameButton`, and they're all down at the same time?
+This portion of the game code is surprisingly tricky. Since we're working with a frame-based sequential system (see [The Game Loop](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#the-game-loop) section above for more details), it's not quite as simple as asking "is the A button down?" on any given frame. What if the A button was down on the last frame too, and you don't care about it anymore? What if multiple keys are mapped to the same `GameButton`, and they're all down at the same time?
 
 The `IGameInputReader` interface should encapsulate all of that functionality, and its primary methods should work as such:
 
@@ -120,7 +120,7 @@ It's important to note that a button being "pressed" does not mean that it's cur
 
 ### Top-Level Input Handler
 
-As stated above in the The Game Loop section, there is a general call to the `GameInputHandler::HandleInput()` function just before rendering the game. `GameInputHandler` is the top-level handler for all input, and it has three tasks:
+As stated above in the [The Game Loop](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#the-game-loop) section, there is a general call to the `GameInputHandler::HandleInput()` function just before rendering the game. `GameInputHandler` is the top-level handler for all input, and it has three tasks:
 
 1) Read user input from `IInputHandler`
 2) Raise a `ToggleDiagnostics` event if the Diagnostics button was pressed
@@ -130,7 +130,7 @@ It's important to read input from `IInputHandler` only once per frame, so step 1
 
 ### Game State Input Handlers
 
-As stated in the Top-Level Input Handler section, now that user input has been read into `IInputHandler`, these sub-handlers should read the current state of user input and update the game data accordingly. `GameInputHandler` contains a map of these to specific game states, and it expects that one exists for whatever the current game state is.
+As stated in the [Top-Level Input Handler](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#top-level-input-handler) section, now that user input has been read into `IInputHandler`, these sub-handlers should read the current state of user input and update the game data accordingly. `GameInputHandler` contains a map of these to specific game states, and it expects that one exists for whatever the current game state is.
 
 As a starting point, I've added two game state handler classes:
 
@@ -143,7 +143,7 @@ As more game states are added, their respective input handlers should be added w
 
 ### Top-Level Renderer
 
-Just like the Top-Level Input Handler, there is a general call to the `GameRenderer::Render()` function after reading user input. `GameRenderer` is the top-level renderer, and it has four tasks:
+Just like the [Top-Level Input Handler](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#top-level-input-handler), there is a general call to the `GameRenderer::Render()` function after reading user input. `GameRenderer` is the top-level renderer, and it has four tasks:
 
 1) Clearing the screen buffer
 2) Rendering the current game state
@@ -154,7 +154,7 @@ It's important that steps 2 and 3 stay in this order, since diagnostics should a
 
 ### Game State Renderers
 
-Just like Game State Input Handlers, these sub-renderers should draw the game based on its state. `GameRenderer` contains a map of these to specific game states, and it expects that one exists for whatever the current game state is.
+Just like [Game State Input Handlers](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#game-state-input-handlers), these sub-renderers should draw the game based on its state. `GameRenderer` contains a map of these to specific game states, and it expects that one exists for whatever the current game state is.
 
 As a starting point, I've added two game state renderer classes:
 
@@ -168,7 +168,7 @@ As more game states are added, their respective renderers should be added with t
 
 ### Event Aggregator
 
-I stole this name from the C# Prism library, but it makes total sense here. The `GameEventAggregator` class allows any object to register itself as a handler for any given `GameEvent`. `GameEvent` is entirely different than `GameCommand`, and here's how:
+I stole this name from the C# Prism library, because I thought it made a lot of sense to use it here. The `GameEventAggregator` class allows any object to register itself as a handler for any given `GameEvent`. `GameEvent` is entirely different than `GameCommand`, and here's how:
 
 - `GameCommand` is tied to objects and events inside the game world, but has no notion of how the game engine runs.
    - Example: If you want to move the player, execute a `PushPlayer` command, and the player might move inside the world of the game.
@@ -203,4 +203,6 @@ I have a lot of ideas that I didn't quite get around to implementing in this fir
 - Create a Save/Load framework for saving the game data to a file and loading it later on.
 - Allow changing config data on the fly (maybe via an options menu?), and raise a `ConfigChanged` event after saving the changes.
 - Related to that, load config data from a file, and save any changes as they happen.
+- Create an entirely different renderer that can draw actual graphics.
+- Set up a gamepad adapter to map gamepad buttons to `GameButton`s.
 - Implement some kind of dependency injection (this one sounds pretty difficult).
