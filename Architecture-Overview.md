@@ -62,15 +62,15 @@ As a starting point, the only provider interfaces is `IGameInfoProvider`, but it
 
 ### Commands
 
-The previous two sections probably begged the question: how do you update game objects if you're not allowed to change their data externally? The answer is via `GameCommand` and `IGameCommandExecutor`. The former is an enum with values such as `Start`, `Quit`, or even `MovePlayer`, and the latter contains a function called `ExecuteCommand` which can optionally receive arguments with extra instructions.
+The previous two sections probably begged the question: how do you update game objects if you're not allowed to change their data externally? The answer is via `GameCommand` and `IGameCommandExecutor`. The former is an enum with values such as `Start`, `Quit`, or even `PushPlayer`, and the latter contains a function called `ExecuteCommand` which can optionally receive arguments with extra instructions.
 
-Certain game objects should implement `IGameCommandExecutor` and decide which commands to handle, and how to update the game data. For example, currently there is a command `GameCommand::MovePlayer`, which is used as such:
+Certain game objects should implement `IGameCommandExecutor` and decide which commands to handle, and how to update the game data. For example, currently there is a command `GameCommand::PushPlayer`, which is used as such:
 
 1) An input handler (see the Input Handlers section below for more details) detects that the "Left" button has been pressed.
-2) The input handler has an instance of `IGameCommandExecutor`, on which it calls `ExecuteCommand( GameCommand::MovePlayer, shared_ptr<GameCommandArgs>( new MovePlayerCommandArgs( Direction::Left ) ) );`.
-3) `Game` receives the command, and tries to update `_playerPositionX`.
+2) The input handler has an instance of `IGameCommandExecutor`, on which it calls `ExecuteCommand( GameCommand::PushPlayer, shared_ptr<GameCommandArgs>( new PushPlayerCommandArgs( Direction::Left ) ) );`.
+3) `Game` receives the command, and calls `_player->Push()` with the direction in the command args.
 
-Other game objects could also respond to this same command if they wished, for example some kind of `EnemyAI` class might pick up the `MovePlayer` command, and start chasing the player in whatever direction they moved.
+Other game objects could also respond to this same command if they wished, for example some kind of `EnemyAI` class might pick up the `PushPlayer` command, and start chasing the player in whatever direction they're trying to go.
 
 The main point is that the data model for the game should only be updated by game objects via commands, and nothing external.
 
@@ -80,7 +80,7 @@ The `GameState` object is worth mentioning on top of all other game data because
 
 `Startup` -> `TitleScreen` -> `PlayerSelect` -> `PlayingStage` -> `StageOver` -> `PlayingStage` -> `GameOver`
 
-Just like other game objects, the game state should only be changed by game commands. For example, currenly there is a `Start` command that the `Game` class responds to by changing the game state from `Startup` to `Playing`.
+Just like other game objects, the game state should only be changed by game commands. For example, currently there is a `Start` command that the `Game` class responds to by changing the game state from `Startup` to `Playing`.
 
 See the Input Handling and Rendering sections below for more information about game state.
 
