@@ -168,18 +168,39 @@ As more game states are added, their respective renderers should be added with t
 
 ### Event Aggregator
 
-(I'll get to this real soon! I'm gonna tell you all about events and how they relate to commands, it'll blow your mind.)
+I stole this name from the C# Prism library, but it makes total sense here. The `GameEventAggregator` class allows any object to register itself as a handler for any given `GameEvent`. `GameEvent` is entirely different than `GameCommand`, and here's how:
+
+- `GameCommand` is tied to objects and events inside the game world, but has no notion of how the game engine runs.
+   - Example: If you want to move the player, execute a `PushPlayer` command, and the player might move inside the world of the game.
+- `GameEvent` is meant communicate changes in the engine itself, and has no notion of the game world.
+   - Example: If you want to show the diagnostics view, raise a `ToggleDiagnostics` event, which the renderer will pick up and overlay the diagnostics view.
+
+This makes certain things easier, like cleaning up objects during shutdown. Currently when a `Shutdown` event is raised through the event aggregator, `GameRenderer::HandleShutDown` is recognized as a registered handler, so it's called and the screen buffer is cleaned up before closing.
 
 ## Unit Testing
 
-(I'll get to this real soon too, but honestly who cares about unit tests? ;-P )
+This project uses the [Google Test Framework](http://google.github.io/googletest/). Honestly, there's too much information about it to put in here, so I'll just point out some of the ways I'm specifically using the framework:
+
+- The test project is called "ConsoleGameTests", and I had to jump through some hoops to make sure it keeps a strict "look but don't touch" policy with the "ConsoleGame" project.
+   - This involved adding a pre-link build step where all `.obj` files from ConsoleGame are compiled into a `.lib` file in ConsoleGameTest's output folder.
+- I like test fixtures, so pretty much everything is taking advantage of the `SetUp()` function and uses `TEST_F`.
+- I hate the stupid warnings when a mock object is called without an `EXPECT`, so I try to use `NiceMock` absolutely everywhere. By default mock objects are `NaggyMock`s and I have NO IDEA why (it even says in their documentation that this might change at some point).
+- Every time I make an interface class, I make an accompanying mock class, under the "mocks" filter in the "ConsoleGameTests".
+
+Although I've tried pretty hard to test All The Things, there are a few notable exceptions:
+
+- `ConsoleGame.cpp`: This is the file that creates all the actual instances of everything, so unless someone wants to try out some serious integration testing, I'd stay away from this one.
+- `StartupStateConsoleRenderer`: It seems weird to run this through a bunch of GTests, especially at the starting point when it's going to be changing immediately anyway.
+- `PlayingStateConsoleRenderer`: Same here, but even more so, since it involves all kinds of objects like player sprites that will definitely be going through countless changes.
+
+Note that I'm no expert in Google Test or even C++ unit testing in general, so if something doesn't look right in here it probably isn't.
 
 ## Expansion Ideas
 
-(I'll give more details about these at some point, but for now I'm just keeping track of general ideas here)
+I have a lot of ideas that I didn't quite get around to implementing in this first pass, and I might address some of them in the future, but meanwhile it could be a fun exercise to try one of them!
 
-- set up a string table for localization
-- create a save and load system
-- store config data in files and load them on startup
-- add an options menu that allows key bindings to be changed on the fly
-- dependency injection
+- Set up some kind of string table for localization.
+- Create a Save/Load framework for saving the game data to a file and loading it later on.
+- Allow changing config data on the fly (maybe via an options menu?), and raise a `ConfigChanged` event after saving the changes.
+- Related to that, load config data from a file, and save any changes as they happen.
+- Implement some kind of dependency injection (this one sounds pretty difficult).
