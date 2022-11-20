@@ -32,6 +32,8 @@ Currently all config objects are created in `ConsoleGame.cpp`, but as stated abo
 
 - `KeyboardInputConfig`: stores key bindings, key code names, and button names.
 - `ConsoleRenderConfig`: stores console dimensions, default console colors, and other renderer settings.
+- `ArenaConfig`: stores the game "arena" dimensions as purely virtual units, as well as the default start position of the player.
+- `PlayerConfig`: stores the player's velocity information and default direction.
 - `GameConfig`: stores game data settings (such as frames per second, default player settings, etc), and has pointers to input and render config objects.
 
 Note that `GameConfig`'s pointers to the input and render config objects are pointers to interface classes, this is because in the future you may want to set up some other types of input and/or render objects, like `PlayStationControllerInput` or `OpenGLRenderConfig`, which would surely have totally different settings.
@@ -47,16 +49,16 @@ These are the "data model" classes, which store information about anything perta
 - They should know nothing at all about rendering. They don't care how they're rendered, they only exist to keep track of the data model.
 - Anything that wants to know information about them should use a provider (see the Providers section below)
 
-As a starting point, the `Game` class is the only game object, it keeps track of the player's X and Y position as well as the direction they're facing.
+As a starting point, the `Game` and `Player` classes are the game data objects. `Game` keeps track of the player's X and Y position in the arena, and `Player` keeps track of the player's velocity information and direction. Note that `Game` can call methods on `Player` without using a provider, this is because I intended to allow data objects to do this to each other, but no external classes should be allowed to do this.
 
 ### Providers
 
-As stated in the previous section, if anything outside of a game object wants to know information about game data, it should do so through a provider interface. This is for two primary reasons:
+As stated in the previous section, if anything outside of a game object wants to know information about game data, it should use a provider interface. This is for two primary reasons:
 
 1) Privacy: providers should have a "look but don't touch" policy; you can see the data, but you're not allowed to change it.
 2) Readability: each provider should have a very clear purpose. While `Game` might have a LOT of information not relevant to enemies, an `IEnemyInfoProvider` very clearly has information ONLY relevant to enemies.
 
-As a starting point, there are two game object provider interfaces: `IGameStateProvider` and `IPlayerInfoProvider`.
+As a starting point, the only provider interfaces is `IGameInfoProvider`, but it would be simple enough to break this out into other providers, such as `IPlayerInfoProvider`, `IArenaInfoProvider`, etc.
 
 ### Commands
 
@@ -89,13 +91,14 @@ Since this is a console game, you might think it waits for you to type commands 
 The game's target FPS currently resides in the `GameConfig` object, and is set to 60 fps as a starting point. The game loop itself resides in the `GameRunner` class, and is responsible for starting the game clock, handling all the top-level responsibilities for every frame, and exiting the loop as well as stopping the game clock when it's time to exit. That means the goal of this class is to do this 60 times every second:
 
 1) Tell the clock to start the timer
-2) Handle input from the user (this updates the game data)
-2) Render the game
-3) Tell the clock to wait until the frame is over
+2) Handle input from the user
+3) Call `RunFrame()` on the Game object
+4) Render the game
+5) Tell the clock to wait until the frame is over
 
-If everything is working properly, steps 2 and 3 will finish very quickly, meaning step 4 will sleep until the frame is over. However, sometimes steps 2 and 3 take extra long, meaning we've inadvertently dipped below the target frame rate and step 4 doesn't have to sleep at all. This is called a "lag frame", and should be avoided whenever possible. The total lag frame count can be retrieved from the `GameClock` object (see the Diagnostics section of Input Handling below for more details), so it's a good idea to keep an eye on this number to see if the game should be optimized or the target FPS should be lowered.
+If everything is working properly, steps 2 through 4 will finish very quickly, meaning step 5 will sleep until the frame is over. However, sometimes steps 2 through 4 take extra long, meaning we've inadvertently dipped below the target frame rate and step 5 doesn't have to sleep at all. This is called a "lag frame", and should be avoided whenever possible. The total lag frame count can be retrieved from the `GameClock` object (see the Diagnostics section of Input Handling below for more details), so it's a good idea to keep an eye on this number to see if the game should be optimized or the target FPS should be lowered.
 
-A lot of games have all sorts of logic that is dependent on a very specific frame rate, but I've always believed it's a better practice to allow your target frame rate to be fluid, so you could change it at-will without having to change any code. Just something to bear in mind, as I've tried to set up this project to pave the way for that kind of fluidity.
+A lot of games have all sorts of logic that is dependent on a very specific frame rate, but I've always believed it's a better practice to allow your target frame rate to be fluid, so you could change it at-will without having to change any other code. Just something to bear in mind, as I've tried to set up this project to pave the way for that kind of fluidity.
 
 ## Input Handling
 
@@ -157,6 +160,7 @@ As a starting point, I've added two game state renderer classes:
 
 - StartupStateConsoleRenderer: shows a big list of buttons and their respective keys, as well as how to start the game.
 - PlayingStateConsoleRenderer: shows an "arena" with the player starting in the middle, as well as how to move the player.
+   - Note that when the arena is drawn, the arena's virtual width and height are translated to actual console "pixels", allowing us the ability to change the arena's virtual dimensions without affecting the renderer.
 
 As more game states are added, their respective renderers should be added with the `GameRenderer::AddRendererForGameState()` function.
 
