@@ -199,6 +199,7 @@ Note that I'm no expert in Google Test or even C++ unit testing in general, so i
 
 I have a lot of ideas that I didn't quite get around to implementing in this first pass, and I might address some of them in the future, but meanwhile it could be a fun exercise to try one of them!
 
+- Set up a sound system for music and/or effects. To keep with the whole console theme, it might be fun to try using `Beep()` for this.
 - Set up some kind of string table for localization.
 - Create a Save/Load framework for saving the game data to a file and loading it later on.
 - Allow changing config data on the fly (maybe via an options menu?), and raise a `ConfigChanged` event after saving the changes.
