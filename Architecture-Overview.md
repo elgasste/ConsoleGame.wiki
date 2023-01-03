@@ -6,7 +6,7 @@ In order to be as abstract as possible, there's heavy use of interface (purely v
 
 With that in mind, next I'll explain the seven primary sections of the code:
 
-1) [Setup and Config Objects](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#setup-and-config-objects)
+1) [Setup and Def Objects](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#setup-and-def-objects)
 2) [Game Objects, Providers, Commands, and State](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#game-objects-providers-commands-and-state)
 3) [The Game Loop](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#the-game-loop)
 4) [Input Handling](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#input-handling)
@@ -14,29 +14,29 @@ With that in mind, next I'll explain the seven primary sections of the code:
 6) [Events](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#events)
 7) [Unit Testing](https://github.com/elgasste/ConsoleGame/wiki/Architecture-Overview#unit-testing)
 
-## Setup and Config Objects
+## Setup and Def Objects
 
 ### Setup
 
 Currently `ConsoleGame.cpp` is the entry point for the application, and is also the place where all concrete classes are created. Think of it as a builder that constructs everything, then says "go". I think eventually it would be better to have some other dedicated object that handles all the data generation, especially if it ends up being stored in files, but for now it's all handled in `ConsoleGame.cpp`. This is also why this file is one of the few that hasn't been unit-tested.
 
-### Config Objects
+### Def Objects
 
-Any game settings should be stored in these files, rather than being hard-coded in individual classes. For example, it might be tempting to have a `#define SCREEN_WIDTH 120` in some renderer header file, but it's much more consistent to have all that type of data come from config objects. Some important things about config objects:
+Any game settings should be stored in these classes, rather than being hard-coded in individual classes. For example, it might be tempting to have a `#define SCREEN_WIDTH 120` in some renderer header file, but it's much more consistent to have all that type of data come from def objects. Some important things about def objects:
 
 - They are data classes, meaning they contain no logic, and have no corresponding cpp files.
-- They are all linked like a tree, with `GameConfig` being the root.
-- They should not contain any state-based information, only configuration settings
+- They are all linked like a tree, with `GameDefs` being the root.
+- They should not contain any state-based information, only game configuration settings
 
-Currently all config objects are created in `ConsoleGame.cpp`, but as stated above, it would be nice if they were eventually loaded from config files. The config objects available right now are:
+Currently all def objects are created in `ConsoleGame.cpp`, but as stated above, it would be nice if they were eventually loaded from game data files. The def objects available right now are:
 
-- `KeyboardInputConfig`: stores key bindings, key code names, and button names.
-- `ConsoleRenderConfig`: stores console dimensions, default console colors, and other renderer settings.
-- `ArenaConfig`: stores the game "arena" dimensions as purely virtual units, as well as the default start position of the player.
-- `PlayerConfig`: stores the player's velocity information and default direction.
-- `GameConfig`: stores game data settings (such as frames per second, default player settings, etc), and has pointers to input and render config objects.
+- `KeyboardInputDefs`: stores key bindings, key code names, and button names.
+- `ConsoleRenderDefs`: stores console dimensions, default console colors, and other renderer settings.
+- `ArenaDefs`: stores the game "arena" dimensions as purely virtual units, as well as the default start position of the player.
+- `PlayerDefs`: stores the player's velocity information and default direction.
+- `GameDefs`: stores game data settings (such as frames per second, default player settings, etc), and has pointers to input and render def objects.
 
-Note that `GameConfig`'s pointers to the input and render config objects are pointers to interface classes, this is because in the future you may want to set up some other types of input and/or render objects, like `PlayStationControllerInput` or `OpenGLRenderConfig`, which would surely have totally different settings.
+Note that `GameDef`'s pointers to the input and render def objects are pointers to interface classes, this is because in the future you may want to set up some other types of input and/or render objects, like `PlayStationControllerInputDefs` or `OpenGLRenderDefs`, which would surely have totally different settings.
 
 ## Game Objects, Providers, Commands, and State
 
@@ -88,7 +88,7 @@ See the [Input Handling](https://github.com/elgasste/ConsoleGame/wiki/Architectu
 
 Since this is a console game, you might think it waits for you to type commands and press enter, but not so much! Unlike other console apps, this game works much the same as any other, with a game loop and a target FPS.
 
-The game's target FPS currently resides in the `GameConfig` object, and is set to 60 fps as a starting point. The game loop itself resides in the `GameRunner` class, and is responsible for starting the game clock, handling all the top-level responsibilities for every frame, and exiting the loop as well as stopping the game clock when it's time to exit. That means the goal of this class is to do this 60 times every second:
+The game's target FPS currently resides in the `GameDefs` object, and is set to 60 fps as a starting point. The game loop itself resides in the `GameRunner` class, and is responsible for starting the game clock, handling all the top-level responsibilities for every frame, and exiting the loop as well as stopping the game clock when it's time to exit. That means the goal of this class is to do this 60 times every second:
 
 1) Tell the clock to start the timer
 2) Handle input from the user
@@ -203,8 +203,8 @@ I have a lot of ideas that I didn't quite get around to implementing in this fir
    - This could also be a fun experiment with threading, because `Beep()` is synchronous.
 - Set up some kind of string table for localization.
 - Create a Save/Load framework for saving the game data to a file and loading it later on.
-- Allow changing config data on the fly (maybe via an options menu?), and raise a `ConfigChanged` event after saving the changes.
-- Related to that, load config data from a file, and save any changes as they happen.
+- Allow changing def data on the fly (maybe via an options menu?), and raise a `DefsChanged` event after saving the changes.
+- Related to that, load def data from a file, and save any changes as they happen.
 - Create an entirely different renderer that can draw actual graphics.
 - Set up a gamepad adapter to map gamepad buttons to `GameButton`s.
 - Implement some kind of dependency injection (this one sounds pretty difficult).
