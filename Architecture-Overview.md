@@ -96,7 +96,7 @@ The game loop itself resides in the `GameRunner` class, and is responsible for h
 4) Render the game
 5) Tell the clock to end the frame
 
-The Game object's `Tick()` method (and some of its member variables) use the `IFrameRateProvider` interface to determine exactly how many seconds have elapsed since the last frame.
+The Game object's `Tick()` method (and some of its member variables) then use the `IFrameRateProvider` interface to get exactly how many seconds have elapsed since the last frame, which can be used to determine distance and timing measurements for game objects.
 
 ## Input Handling
 
