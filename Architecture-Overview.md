@@ -34,7 +34,7 @@ Currently all def objects are created in `ConsoleGame.cpp`, but as stated above,
 - `ConsoleRenderDefs`: stores console dimensions, default console colors, and other renderer settings.
 - `ArenaDefs`: stores the game "arena" dimensions as purely virtual units, as well as the default start position of the player.
 - `PlayerDefs`: stores the player's velocity information and default direction.
-- `GameDefs`: stores game data settings (such as frames per second, default player settings, etc), and has pointers to input and render def objects.
+- `GameDefs`: stores game data settings (such as default player settings, etc), and has pointers to input and render def objects.
 
 Note that `GameDef`'s pointers to the input and render def objects are pointers to interface classes, this is because in the future you may want to set up some other types of input and/or render objects, like `PlayStationControllerInputDefs` or `OpenGLRenderDefs`, which would surely have totally different settings.
 
@@ -86,19 +86,17 @@ See the [Input Handling](https://github.com/elgasste/ConsoleGame/wiki/Architectu
 
 ## The Game Loop
 
-Since this is a console game, you might think it waits for you to type commands and press enter, but not so much! Unlike other console apps, this game works much the same as any other, with a game loop and a target FPS.
+Since this is a console game, you might think it waits for you to type commands and press enter, but not so much! Unlike other console apps, this game works much the same as any other, with a game loop and a clock.
 
-The game's target FPS currently resides in the `GameDefs` object, and is set to 60 fps as a starting point. The game loop itself resides in the `GameRunner` class, and is responsible for starting the game clock, handling all the top-level responsibilities for every frame, and exiting the loop as well as stopping the game clock when it's time to exit. That means the goal of this class is to do this 60 times every second:
+The game loop itself resides in the `GameRunner` class, and is responsible for handling timing via the game clock, handling all the top-level responsibilities for every frame, and exiting the loop when it's time to exit. That means the goal of this class is to do this on every frame:
 
-1) Tell the clock to start the timer
+1) Tell the clock to start the frame
 2) Handle input from the user
-3) Call `RunFrame()` on the Game object
+3) Call `Tick()` on the Game object
 4) Render the game
-5) Tell the clock to wait until the frame is over
+5) Tell the clock to end the frame
 
-If everything is working properly, steps 2 through 4 will finish very quickly, meaning step 5 will sleep until the frame is over. However, sometimes steps 2 through 4 take extra long, meaning we've inadvertently dipped below the target frame rate and step 5 doesn't have to sleep at all. This is called a "lag frame", and should be avoided whenever possible. The total lag frame count can be retrieved from the `GameClock` object (see the Diagnostics section of Input Handling below for more details), so it's a good idea to keep an eye on this number to see if the game should be optimized or the target FPS should be lowered.
-
-A lot of games have all sorts of logic that is dependent on a very specific frame rate, but I've always believed it's a better practice to allow your target frame rate to be fluid, so you could change it at-will without having to change any other code. Just something to bear in mind, as I've tried to set up this project to pave the way for that kind of fluidity.
+The Game object's `Tick()` method (and some of its member variables) use the `IFrameRateProvider` interface to determine exactly how many seconds have elapsed since the last frame.
 
 ## Input Handling
 
@@ -206,5 +204,6 @@ I have a lot of ideas that I didn't quite get around to implementing in this fir
 - Allow changing def data on the fly (maybe via an options menu?), and raise a `DefsChanged` event after saving the changes.
 - Related to that, load def data from a file, and save any changes as they happen.
 - Create an entirely different renderer that can draw actual graphics.
+   - SFML might be good for this
 - Set up a gamepad adapter to map gamepad buttons to `GameButton`s.
 - Implement some kind of dependency injection (this one sounds pretty difficult).
